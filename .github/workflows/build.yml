@@ -5,10 +5,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Find the mod project
+        id: find
+        run: |
+          if [ -z "$(find . -name build.gradle -print -quit)" ]; then
+            for z in $(find . -maxdepth 2 -name '*.zip'); do unzip -o -q "$z" -d unpacked; done
+          fi
+          f=$(find . -name build.gradle -print -quit)
+          if [ -z "$f" ]; then
+            echo "::error::build.gradle is not in this repository. Upload the project files."
+            ls -R
+            exit 1
+          fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.8' }
-      - run: gradle build
+      - name: Build
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: gradle build --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
-        with: { name: goodneighbor-jar, path: build/libs/*.jar }
+        with:
+          name: goodneighbor-jar
+          path: ${{ steps.find.outputs.dir }}/build/libs/*.jar
+          if-no-files-found: error
